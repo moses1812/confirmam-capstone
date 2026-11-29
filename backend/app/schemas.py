@@ -1,7 +1,9 @@
+
 from datetime import datetime
 from typing import Literal
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, ConfigDict, field_validator
+
 
 IndicatorType = Literal["url", "domain", "phone", "email", "brand"]
 
@@ -24,7 +26,7 @@ class MessageCheck(BaseModel):
 
 
 class ScanIn(BaseModel):
-    """What the frontend scanner box sends: a link, a message, an email or a phone number."""
+    """What the frontend scanner box sends."""
     input: str = Field(min_length=3, max_length=10000)
 
 
@@ -42,7 +44,7 @@ class CheckResult(BaseModel):
     signals: list[SignalOut]
     recommendations: list[str]
     providers_used: list[str]
-    ai: dict = {}  # AI model probabilities, e.g. {"message_scam_probability": 0.93}
+    ai: dict = Field(default_factory=dict)
 
 
 class ScanResult(CheckResult):
@@ -60,11 +62,11 @@ class IndicatorOut(IndicatorIn):
     id: int
     source: str
     created_at: datetime
-    model_config = {"from_attributes": True}
+    model_config = ConfigDict(from_attributes=True)
 
 
 class ReportIn(BaseModel):
-    """Matches the Report page form: category, indicator, details."""
+    """Matches the Report page form."""
     category: str = Field(min_length=2, max_length=100)
     indicator: str = Field(min_length=2, max_length=512)
     details: str = Field(min_length=3, max_length=5000)
@@ -95,5 +97,44 @@ class ReportReview(BaseModel):
     review_note: str | None = None
 
 
+# First authentication stage: email and password
 class LoginIn(BaseModel):
-    passcode: str = Field(min_length=1, max_length=200)
+    email: str = Field(min_length=5, max_length=254)
+    password: str = Field(min_length=1, max_length=128)
+
+    @field_validator("email")
+    @classmethod
+    def normalize_email(cls, value: str) -> str:
+        return value.strip().lower()
+
+# Second authentication stage: OTP verification
+class OTPVerifyIn(BaseModel):
+    challenge_id: int = Field(gt=0)
+    otp: str = Field(pattern=r"^[0-9]{6}$")
+
+
+# Administrator management
+
+class AdminCreate(BaseModel):
+    email: str = Field(min_length=5, max_length=254)
+
+    @field_validator("email")
+    @classmethod
+    def normalize_email(cls, value: str) -> str:
+        return value.strip().lower()
+
+
+class AdminOut(BaseModel):
+    id: int
+    email: str
+    role: str
+    is_active: bool
+    must_change_password: bool
+    created_at: datetime
+
+    model_config = ConfigDict(from_attributes=True)
+
+
+class PasswordChangeIn(BaseModel):
+    current_password: str = Field(min_length=1, max_length=128)
+    new_password: str = Field(min_length=12, max_length=128)

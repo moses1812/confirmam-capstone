@@ -12,17 +12,98 @@ from .db import Base, engine
 from .ml import predict
 from .routers import admin, auth, reports, scan
 from .services import feeds, phone_lookup
+from sqlalchemy import inspect, text
 
 log = logging.getLogger("confirmam")
+def migrate_admin_users():
+    """Add role and first-login password fields to existing admin accounts."""
+    inspector = inspect(engine)
+
+    if "admin_users" not in inspector.get_table_names():
+        return
+
+    columns = {
+        column["name"]
+        for column in inspector.get_columns("admin_users")
+    }
+
+    with engine.begin() as connection:
+        if "role" not in columns:
+            connection.execute(
+                text(
+                    "ALTER TABLE admin_users "
+                    "ADD COLUMN role VARCHAR(20) NOT NULL DEFAULT 'admin'"
+                )
+            )
+
+        if "must_change_password" not in columns:
+            connection.execute(
+                text(
+                    "ALTER TABLE admin_users "
+                    "ADD COLUMN must_change_password BOOLEAN NOT NULL DEFAULT 0"
+                )
+            )
+
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     problems = settings.problems()
+
     for p in problems:
         log.warning("CONFIG: %s", p)
-    if settings.app_env.lower() == "production" and any("DISABLED" in p or "SECRET_KEY" in p or "CORS" in p for p in problems):
-        raise RuntimeError("Refusing to start in production with weak settings:\n - " + "\n - ".join(problems))
+
+    critical_markers = (
+        "DISABLED",
+        "SECRET_KEY",
+        "CORS",
+        "RESEND",
+        "LOGIN_RATE_LIMIT",
+        "OTP_",
+        "ADMIN_SESSION",
+    )
+
+    if settings.app_env.lower() == "production":
+        critical_problems = [
+            problem for problem in problems
+            if any(marker in problem.upper() for marker in critical_markers)
+        ]
+
+        if critical_problems:
+            raise RuntimeError(
+                "Refusing to start in production with weak settings:\n - "
+                + "\n - ".join(critical_problems)
+            )
+
+    migrate_admin_users()
+    Base.metadata.create_all(engine)
+
+    predict.warm_up()
+
+    if settings.load_feeds_on_start:
+        threading.Thread(
+            target=feeds.startup_job,
+            daemon=True
+        ).start()
+
+    threading.Thread(
+        target=phone_lookup.startup_job,
+        daemon=True
+    ).start()
+
+    yield
+
+
+    critical_problems = [
+        problem for problem in problems
+        if any(marker in problem.upper() for marker in critical_markers)
+    ]
+
+    if critical_problems:
+        raise RuntimeError(
+            "Refusing to start in production with weak settings:\n - "
+            + "\n - ".join(critical_problems)
+        )
     Base.metadata.create_all(engine)  # swap for Alembic migrations once the schema settles
     predict.warm_up()  # load the AI models now so the first scan is fast
     if settings.load_feeds_on_start:

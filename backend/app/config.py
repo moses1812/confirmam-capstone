@@ -1,63 +1,163 @@
+
 import secrets
 
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
-# Values that are never accepted as real secrets (they appear in tutorials, old examples and README files).
-WEAK_PASSCODES = {"", "admin", "admin123", "password", "passw0rd", "123456", "12345678", "changeme", "change-me", "letmein"}
-DEFAULT_SECRETS = {"", "change-this-secret-key", "put-a-long-random-string-here", "change-me", "changeme", "secret"}
-DEFAULT_API_KEYS = {"", "change-me", "change-me-long-random-string", "changeme", "testkey"}
 
-_RUNTIME_SECRET = secrets.token_urlsafe(48)  # used only if SECRET_KEY is missing: admin sessions end on every restart
+WEAK_PASSCODES = {
+    "", "admin", "admin123", "password", "passw0rd",
+    "123456", "12345678", "changeme", "change-me", "letmein"
+}
+
+DEFAULT_SECRETS = {
+    "", "change-this-secret-key",
+    "put-a-long-random-string-here", "change-me", "changeme", "secret"
+}
+
+DEFAULT_API_KEYS = {
+    "", "change-me", "change-me-long-random-string",
+    "changeme", "testkey"
+}
+
+_RUNTIME_SECRET = secrets.token_urlsafe(48)
 
 
 class Settings(BaseSettings):
-    model_config = SettingsConfigDict(env_file=".env", extra="ignore")
+    model_config = SettingsConfigDict(
+        env_file=".env",
+        extra="ignore"
+    )
 
-    app_env: str = "development"  # "production" = refuse to start with weak secrets
+    # Application
+    app_env: str = "development"
     database_url: str = "sqlite:///./confirmam.db"
-    # Admin sign-in. NO built-in defaults: run `python -m scripts.make_env` to create them.
+
+    # Legacy passcode setting (kept temporarily for compatibility).
+    # The new authentication flow will not use this for dashboard login.
     admin_passcode: str = ""
+
+    # Session and API security
     secret_key: str = ""
-    admin_api_key: str = ""  # optional: lets scripts / Swagger call admin endpoints with header X-API-Key
-    cors_origins: str = "*"  # comma-separated list of allowed site origins, e.g. https://confirmam.ng
-    enable_demo_seed: bool = False  # sample-report endpoint, for demos only
+    admin_api_key: str = ""
+
+    # Admin email authentication
+    admin_session_minutes: int = 30
+    login_rate_limit_attempts: int = 5
+    login_rate_limit_window_seconds: int = 300
+
+    # OTP configuration
+    otp_expiry_minutes: int = 5
+    otp_max_attempts: int = 5
+    otp_resend_cooldown_seconds: int = 60
+
+    # Resend email configuration
+    resend_api_key: str = ""
+    resend_from_email: str = ""
+
+    # CORS and demo settings
+    cors_origins: str = "*"
+    enable_demo_seed: bool = False
+
+    # Threat intelligence providers
     google_safe_browsing_key: str = ""
     virustotal_key: str = ""
     urlhaus_auth_key: str = ""
     ipqs_key: str = ""
+
+    # Network and feed settings
     http_timeout: float = 8.0
     load_feeds_on_start: bool = True
-    feed_refresh_hours: int = 24  # 0 = never go online, use the bundled offline snapshot only
-    phone_list_enabled: bool = True  # NigeriaPhoneBook reported-number list
-    phone_list_refresh_hours: int = 12  # 0 = use the saved file only
+    feed_refresh_hours: int = 24
+
+    # Phone intelligence
+    phone_list_enabled: bool = True
+    phone_list_refresh_hours: int = 12
 
     @property
     def admin_login_enabled(self) -> bool:
-        return len(self.admin_passcode) >= 10 and self.admin_passcode.lower() not in WEAK_PASSCODES
+        """Legacy passcode check; replaced by database admin accounts."""
+        return (
+            len(self.admin_passcode) >= 10
+            and self.admin_passcode.lower() not in WEAK_PASSCODES
+        )
 
     @property
     def api_key_enabled(self) -> bool:
-        return len(self.admin_api_key) >= 20 and self.admin_api_key.lower() not in DEFAULT_API_KEYS
+        return (
+            len(self.admin_api_key) >= 20
+            and self.admin_api_key.lower() not in DEFAULT_API_KEYS
+        )
+
+    @property
+    def resend_configured(self) -> bool:
+        return bool(
+    self.resend_api_key.strip()
+    and self.resend_from_email.strip()
+)
 
     @property
     def signing_key(self) -> str:
-        ok = len(self.secret_key) >= 32 and self.secret_key.lower() not in DEFAULT_SECRETS
-        return self.secret_key if ok else _RUNTIME_SECRET
+        valid = (
+            len(self.secret_key) >= 32
+            and self.secret_key.lower() not in DEFAULT_SECRETS
+        )
+        return self.secret_key if valid else _RUNTIME_SECRET
 
     @property
     def cors_list(self) -> list[str]:
-        return [o.strip() for o in self.cors_origins.split(",") if o.strip()] or ["*"]
+        return [
+            origin.strip()
+            for origin in self.cors_origins.split(",")
+            if origin.strip()
+        ] or ["*"]
 
     def problems(self) -> list[str]:
         out = []
-        if not self.admin_login_enabled:
-            out.append("ADMIN_PASSCODE is missing, shorter than 10 characters, or a common default, so admin sign-in is DISABLED.")
-        if self.signing_key is _RUNTIME_SECRET:
-            out.append("SECRET_KEY is missing, too short (32+ needed) or a default value.")
+
+        if not self.secret_key or len(self.secret_key) < 32:
+            out.append(
+                "SECRET_KEY is missing or too short. "
+                "A secure key of at least 32 characters is required."
+            )
+        elif self.secret_key.lower() in DEFAULT_SECRETS:
+            out.append("SECRET_KEY uses an unsafe default value.")
+
         if self.admin_api_key and not self.api_key_enabled:
-            out.append("ADMIN_API_KEY is too short or a default value, so X-API-Key access is DISABLED.")
+            out.append(
+                "ADMIN_API_KEY is too short or uses a default value. "
+                "X-API-Key access is disabled."
+            )
+
+        if not self.resend_configured:
+            out.append(
+                "Resend is not fully configured. "
+                "Admin OTP emails cannot be sent."
+            )
+
         if self.cors_origins.strip() == "*":
-            out.append("CORS_ORIGINS is '*' (any website may call the API). Set it to your site's address when you deploy.")
+            out.append(
+                "CORS_ORIGINS allows every website. "
+                "Restrict this to trusted origins before deployment."
+            )
+
+        if self.otp_expiry_minutes < 1:
+            out.append("OTP_EXPIRY_MINUTES must be at least 1.")
+
+        if self.otp_max_attempts < 1:
+            out.append("OTP_MAX_ATTEMPTS must be at least 1.")
+
+        if self.admin_session_minutes < 1:
+            out.append("ADMIN_SESSION_MINUTES must be at least 1.")
+
+        if self.login_rate_limit_attempts < 1:
+            out.append("LOGIN_RATE_LIMIT_ATTEMPTS must be at least 1.")
+
+        if self.login_rate_limit_window_seconds < 1:
+            out.append("LOGIN_RATE_LIMIT_WINDOW_SECONDS must be at least 1.")
+
+        if self.otp_resend_cooldown_seconds < 1:
+            out.append("OTP_RESEND_COOLDOWN_SECONDS must be at least 1.")
+
         return out
 
 

@@ -1,5 +1,8 @@
+
+import secrets
 from datetime import datetime, timezone
 
+from argon2 import PasswordHasher
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy import func
 from sqlalchemy.orm import Session
@@ -7,12 +10,128 @@ from sqlalchemy.orm import Session
 from .. import models
 from ..db import get_db
 from ..config import settings
-from ..schemas import IndicatorIn, IndicatorOut, ReportOut, ReportReview
-from ..security import require_admin
+from ..schemas import AdminCreate, AdminOut, IndicatorIn, IndicatorOut, ReportOut, ReportReview
+from ..security import require_admin, require_owner
 from ..services import phone_lookup
+from ..services.email_service import send_temporary_password_email
 from ..services.indicators import add_indicator, parse_indicators, publish_report_indicators, unpublish_report_indicators
 
 router = APIRouter(prefix="/api/v1/admin", tags=["Admin"], dependencies=[Depends(require_admin)])
+password_hasher = PasswordHasher()
+
+
+@router.post(
+    "/admins",
+    response_model=AdminOut,
+    status_code=201,
+    dependencies=[Depends(require_owner)]
+)
+async def create_admin(
+    body: AdminCreate,
+    db: Session = Depends(get_db)
+):
+    """Register an approved administrator and email their temporary password."""
+
+    email = body.email.strip().lower()
+
+    existing = db.query(models.AdminUser).filter(
+        func.lower(models.AdminUser.email) == email
+    ).first()
+
+    if existing:
+        raise HTTPException(
+            status_code=409,
+            detail="An account with this email already exists."
+        )
+
+    temporary_password = secrets.token_urlsafe(18)
+
+    new_admin = models.AdminUser(
+        email=email,
+        password_hash=password_hasher.hash(temporary_password),
+        role="admin",
+        must_change_password=True,
+        is_active=True,
+    )
+
+    try:
+        db.add(new_admin)
+        db.flush()
+
+        await send_temporary_password_email(
+            recipient=email,
+            temporary_password=temporary_password,
+        )
+
+        db.commit()
+        db.refresh(new_admin)
+
+    except Exception:
+        db.rollback()
+
+        raise HTTPException(
+            status_code=502,
+            detail=(
+                "Administrator registration could not be completed. "
+                "Check the email service configuration and try again."
+            )
+        )
+
+    return new_admin
+
+@router.get(
+    "/admins",
+    response_model=list[AdminOut],
+    dependencies=[Depends(require_owner)]
+)
+def list_admins(db: Session = Depends(get_db)):
+    """List all administrator accounts."""
+
+    return (
+        db.query(models.AdminUser)
+        .order_by(models.AdminUser.created_at.desc())
+        .all()
+    )
+
+@router.patch(
+    "/admins/{admin_id}/deactivate",
+    dependencies=[Depends(require_owner)]
+)
+def deactivate_admin(
+    admin_id: int,
+    current_admin: dict = Depends(require_admin),
+    db: Session = Depends(get_db)
+):
+    """Deactivate an administrator account."""
+
+    admin = db.get(models.AdminUser, admin_id)
+
+    if not admin:
+        raise HTTPException(
+            status_code=404,
+            detail="Administrator not found."
+        )
+
+    if admin.role == "owner":
+        raise HTTPException(
+            status_code=403,
+            detail="The Owner account cannot be deactivated here."
+        )
+
+    if admin.id == current_admin["admin_id"]:
+        raise HTTPException(
+            status_code=403,
+            detail="You cannot deactivate your own account."
+        )
+
+    admin.is_active = False
+    db.commit()
+
+    return {
+        "message": "Administrator deactivated successfully.",
+        "admin_id": admin.id,
+        "is_active": admin.is_active
+    }
 
 
 def to_out(r: models.Report) -> ReportOut:

@@ -1,100 +1,243 @@
+
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>ConfirmAm — Verify Before You Click or Pay</title>
-  <link rel="stylesheet" href="style.css" />
-  <script src="https://tailwindcss.com"></script>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#440022">
+    <title>Threat Scanner | Confirm Am</title>
+    <link rel="stylesheet" href="style.css">
 </head>
-<body class="bg-slate-950 text-slate-100 min-h-screen font-sans">
+<body class="scanner-page">
 
-  <!-- Navbar -->
-  <nav class="border-b border-slate-800 bg-slate-900/80 sticky top-0 z-10">
-    <div class="max-w-5xl mx-auto px-4 py-4 flex justify-between items-center">
-      <div class="flex items-center gap-2">
-        <span class="bg-emerald-500 text-slate-950 font-extrabold px-2.5 py-1 rounded-lg text-lg">🛡️</span>
-        <span class="text-xl font-bold tracking-tight text-white">Confirm<span class="text-emerald-400">Am</span></span>
-      </div>
-      <div class="space-x-5 text-sm font-medium text-slate-300">
-        <a href="index.html" class="text-emerald-400">Scanner</a>
-        <a href="report.html" class="hover:text-white">Report a Scam</a>
-        <a href="admin.html" class="hover:text-white">Admin</a>
-      </div>
-    </div>
-  </nav>
+<div class="app-layout">
 
-  <!-- Hero & Unified Smart Scanner -->
-  <main class="max-w-3xl mx-auto px-4 py-12">
-    <div class="text-center mb-8">
-      <span class="inline-block bg-emerald-500/10 text-emerald-400 text-xs font-semibold px-3 py-1 rounded-full border border-emerald-500/20 mb-3">
-        AI-Powered Digital Fraud Detection
-      </span>
-      <h1 class="text-3xl sm:text-5xl font-extrabold text-white mb-3">
-        No Fall Mugu. <span class="text-emerald-400">Confirm Am</span> First.
-      </h1>
-      <p class="text-slate-400 text-base sm:text-lg">
-        Paste any suspicious link, bank SMS, email, investment website, or phone number below to check its Fraud Risk Score instantly.
-      </p>
-    </div>
+    <aside class="sidebar">
+        <a href="index.html" class="brand">
+            <img
+                src="confirmam-logo.png"
+                alt="Confirm Am — Since 2026"
+                class="brand-logo"
+            >
+        </a>
 
-    <!-- Scanner Card -->
-    <div class="bg-slate-900 border border-slate-800 rounded-2xl p-6 shadow-xl">
-      <label for="scanInput" class="block text-sm font-medium text-slate-300 mb-2">
-        Paste URL, Suspicious Message, or Phone Number:
-      </label>
-      <textarea
-        id="scanInput"
-        rows="4"
-        placeholder="Example: Urgent! Your GTBank account has been restricted. Click http://gtb-verify-ng.xyz or send your BVN/OTP now..."
-        class="w-full bg-slate-950 border border-slate-700 rounded-xl p-4 text-slate-100 placeholder-slate-500 focus:outline-none focus:border-emerald-500"
-      ></textarea>
-
-      <div class="mt-4 flex flex-col sm:flex-row gap-3 justify-between items-center">
-        <button
-          onclick="loadSampleScam()"
-          type="button"
-          class="text-xs text-slate-400 hover:text-emerald-400 underline"
-        >
-          Try a sample fake bank alert
-        </button>
-        <button
-          onclick="runConfirmAm()"
-          type="button"
-          class="w-full sm:w-auto bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold px-8 py-3 rounded-xl transition cursor-pointer"
-        >
-          🔍 Confirm Am Now
-        </button>
-      </div>
-    </div>
-
-    <!-- Scan Result Box (Hidden by default) -->
-    <div id="resultBox" class="hidden mt-8 bg-slate-900 border border-slate-800 rounded-2xl p-6 shadow-xl">
-      <div class="flex flex-wrap justify-between items-center gap-4 border-b border-slate-800 pb-4">
-        <div>
-          <p class="text-xs uppercase tracking-wider text-slate-400">Detection Verdict</p>
-          <h2 id="verdictTitle" class="text-2xl font-extrabold text-red-400">HIGH RISK — LIKELY SCAM</h2>
+        <div class="sidebar-section">
+            <p>Workspace</p>
+            <nav class="sidebar-nav">
+                <a href="index.html" class="nav-link active">
+                    <span class="nav-mark">○</span>
+                    Threat scanner
+                </a>
+                <a href="report.html" class="nav-link">
+                    <span class="nav-mark">＋</span>
+                    Report a scam
+                </a>
+                <a href="admin.html" class="nav-link">
+                    <span class="nav-mark">▦</span>
+                    Administration
+                </a>
+            </nav>
         </div>
-        <div class="text-right">
-          <p class="text-xs text-slate-400">Fraud Risk Score</p>
-          <span id="riskScoreBadge" class="text-3xl font-black text-red-400">88%</span>
+
+        <div class="sidebar-bottom">
+            <div class="sidebar-note">
+                <span class="note-label">Stay protected</span>
+                <p>Take a moment to verify before you click, share or pay.</p>
+            </div>
+            <div class="sidebar-footer">
+                Confirm Am · Security Platform
+            </div>
         </div>
-      </div>
+    </aside>
 
-      <!-- Red Flags Detected -->
-      <div class="mt-5">
-        <h3 class="text-sm font-semibold text-slate-300 mb-2">🚩 Red Flags Detected:</h3>
-        <ul id="flagsList" class="list-disc list-inside text-sm text-slate-300 space-y-1"></ul>
-      </div>
+    <main class="main-content">
 
-      <!-- Actionable Advice -->
-      <div class="mt-5 bg-slate-950 border border-slate-800 rounded-xl p-4">
-        <h3 class="text-sm font-semibold text-emerald-400 mb-2">🛡️ Recommended Safety Action:</h3>
-        <ul id="adviceList" class="list-disc list-inside text-sm text-slate-300 space-y-1"></ul>
-      </div>
-    </div>
-  </main>
+        <header class="topbar">
+            <div class="breadcrumb">
+                Workspace <span>/</span> Threat scanner
+            </div>
+            <div class="topbar-right">
+                <span class="system-status">Service available</span>
+            </div>
+        </header>
 
-  <script src="app.js"></script>
+        <div class="page-content">
+
+            <section class="page-intro">
+                <div class="intro-copy">
+                    <p class="eyebrow">Online safety, made practical</p>
+                    <h1>Check before you trust.</h1>
+                    <p>
+                        Review suspicious links, phone numbers, email
+                        addresses and messages before deciding what to do next.
+                    </p>
+                </div>
+            </section>
+
+            <section class="scanner-area">
+
+                <div class="scanner-heading">
+                    <div>
+                        <p class="section-kicker">Threat analysis</p>
+                        <h2>What would you like to check?</h2>
+                        <p>
+                            Paste the details below. We'll analyse the
+                            available security indicators.
+                        </p>
+                    </div>
+                    <span class="ready-label">
+                        <span></span> Ready to scan
+                    </span>
+                </div>
+
+                <div class="scanner-panel">
+                    <div class="input-area">
+                        <label for="scanInput">Suspicious content</label>
+                        <textarea
+                            id="scanInput"
+                            placeholder="Paste a website link, phone number, email address or suspicious message..."
+                        ></textarea>
+
+                        <div class="input-footer">
+                            <span class="privacy-icon">
+                                Your input is analysed for security indicators.
+                            </span>
+                            <span class="input-type-label">
+                                Multiple input types supported
+                            </span>
+                        </div>
+                    </div>
+
+                    <div class="scanner-actions">
+                        <button
+                            type="button"
+                            class="secondary-button"
+                            onclick="loadSampleScam()"
+                        >
+                            Try a sample
+                        </button>
+                        <button
+                            type="button"
+                            class="scan-button"
+                            onclick="runConfirmAm()"
+                        >
+                            Analyse content
+                        </button>
+                    </div>
+                </div>
+
+                <div id="resultBox" class="result-panel hidden">
+
+                    <div class="result-header">
+                        <div>
+                            <p class="section-kicker">Analysis result</p>
+                            <h2>Scan summary</h2>
+                        </div>
+                        <span id="riskScoreBadge"></span>
+                    </div>
+
+                    <div class="verdict-card">
+                        <div class="verdict-information">
+                            <p class="result-overline">Assessment</p>
+                            <h3 id="verdictTitle">Awaiting result</h3>
+                            <p>
+                                <span id="detectedInputType"></span>
+                                <span class="result-separator">·</span>
+                                <span id="detectedRiskLevel"></span>
+                            </p>
+                        </div>
+                        <div class="risk-score">
+                            <strong id="riskScore">—</strong>
+                            <span>Risk score</span>
+                        </div>
+                    </div>
+
+                    <section class="result-section">
+                        <div class="result-section-heading">
+                            <h3>Sources checked</h3>
+                        </div>
+                        <div id="providersUsed" class="providers-list"></div>
+                    </section>
+
+                    <section class="result-section">
+                        <div class="result-section-heading">
+                            <h3>Indicators found</h3>
+                        </div>
+                        <ul id="flagsList" class="result-list"></ul>
+                    </section>
+
+                    <section class="result-section">
+                        <div class="result-section-heading">
+                            <h3>Recommended next steps</h3>
+                        </div>
+                        <ul id="adviceList" class="result-list"></ul>
+                    </section>
+
+                </div>
+            </section>
+
+            <section class="supporting-section">
+                <div class="supporting-heading">
+                    <p class="section-kicker">What Confirm Am checks</p>
+                    <h2>A closer look at suspicious activity.</h2>
+                </div>
+
+                <div class="supporting-grid">
+
+                    <article class="supporting-item">
+                        <span class="supporting-number">01</span>
+                        <h3>Links and websites</h3>
+                        <p>
+                            Review domain details and available
+                            threat-intelligence indicators.
+                        </p>
+                    </article>
+
+                    <article class="supporting-item">
+                        <span class="supporting-number">02</span>
+                        <h3>Messages and emails</h3>
+                        <p>
+                            Look for suspicious wording, pressure
+                            tactics and possible impersonation.
+                        </p>
+                    </article>
+
+                    <article class="supporting-item">
+                        <span class="supporting-number">03</span>
+                        <h3>Phone numbers</h3>
+                        <p>
+                            Check available reports and indicators
+                            associated with a number.
+                        </p>
+                    </article>
+
+                </div>
+            </section>
+
+            <section class="safety-note">
+                <div>
+                    <p class="section-kicker">A note on results</p>
+                    <h2>Use the result as guidance, not a guarantee.</h2>
+                    <p>
+                        A low risk score does not prove that something
+                        is safe. Always verify important requests through
+                        an independent, trusted channel.
+                    </p>
+                </div>
+                <a href="report.html">Report suspicious activity</a>
+            </section>
+
+            <footer class="app-footer">
+                <span>
+                    Confirm Am · Digital fraud awareness and prevention
+                </span>
+                <span>Verify first. Stay informed.</span>
+            </footer>
+
+        </div>
+    </main>
+</div>
+
+<script src="app.js"></script>
 </body>
 </html>
