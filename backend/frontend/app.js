@@ -2,7 +2,11 @@
 // 0. API HELPERS (talks to the ConfirmAm FastAPI backend)
 // ==========================================
 // Served by the backend (http://127.0.0.1:8000/) -> same origin. Opened any other way (Live Server, file) -> call the backend directly.
-const API_BASE = location.port === "8000" ? "" : "http://127.0.0.1:8000";
+const API_BASE = location.port === "8000"
+  ? ""
+  : location.hostname === "localhost" || location.hostname === "127.0.0.1"
+    ? "http://127.0.0.1:8000"
+    : "https://confirmam-capstone.onrender.com";
 const TOKEN_KEY = "confirmam_admin_token";
 
 // Escape anything that came from users before putting it into innerHTML (prevents XSS).
