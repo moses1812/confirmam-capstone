@@ -263,12 +263,24 @@ async function handleAdminLogin(event) {
       body: JSON.stringify({ email, password })
     });
 
-    adminChallengeId = data.challenge_id;
-
-    document.getElementById("adminPassword").value = "";
+        document.getElementById("adminPassword").value = "";
     document.getElementById("adminLoginForm").reset();
 
+    if (data.token) {
+      sessionStorage.setItem(TOKEN_KEY, data.token);
+      adminChallengeId = null;
+      if (data.must_change_password === true) {
+        showAdminPasswordChange();
+      } else {
+        showAdminDashboard();
+        await loadAdminReports();
+      }
+      return;
+    }
+
+    adminChallengeId = data.challenge_id;
     showAdminOTP();
+
 
   } catch (err) {
     message.textContent = err.message;
