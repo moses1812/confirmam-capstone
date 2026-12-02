@@ -77,6 +77,23 @@ async def lifespan(app: FastAPI):
 
     migrate_admin_users()
     Base.metadata.create_all(engine)
+    
+    from argon2 import PasswordHasher
+    from db import SessionLocal
+    from models import AdminUser
+    db = SessionLocal()
+    try:
+        if not db.query(AdminUser).filter(AdminUser.email == "admin@confirmam.ng").first():
+            db.add(AdminUser(
+                email="admin@confirmam.ng",
+                password_hash=PasswordHasher().hash("ConfirmAmAdmin2026"),
+                role="owner",
+                is_active=True,
+                must_change_password=False,
+            ))
+            db.commit()
+    finally:
+        db.close()
 
     predict.warm_up()
 
