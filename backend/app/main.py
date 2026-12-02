@@ -77,7 +77,6 @@ async def lifespan(app: FastAPI):
 
     migrate_admin_users()
     Base.metadata.create_all(engine)
-    
         from argon2 import PasswordHasher
     from sqlalchemy.orm import Session
     from .models import AdminUser
