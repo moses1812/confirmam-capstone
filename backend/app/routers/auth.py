@@ -117,10 +117,15 @@ async def login(
         )
 
     if not settings.resend_configured:
-        raise HTTPException(
-            status_code=503,
-            detail="Administrator email verification is not configured."
-        )
+        _fails.pop(ip, None)
+        token = make_token(admin_id=admin.id)
+        return {
+            "message": "Administrator authentication successful.",
+            "token": token,
+            "expires_in": settings.admin_session_minutes * 60,
+            "must_change_password": admin.must_change_password,
+        }
+
 
     current_time = utc_now()
 
