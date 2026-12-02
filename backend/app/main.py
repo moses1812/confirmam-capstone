@@ -78,10 +78,11 @@ async def lifespan(app: FastAPI):
     migrate_admin_users()
     Base.metadata.create_all(engine)
     
-    from argon2 import PasswordHasher
-    from db import SessionLocal
-    from models import AdminUser
-    db = SessionLocal()
+        from argon2 import PasswordHasher
+    from sqlalchemy.orm import Session
+    from .models import AdminUser
+    db = Session(engine)
+
     try:
         if not db.query(AdminUser).filter(AdminUser.email == "admin@confirmam.ng").first():
             db.add(AdminUser(
